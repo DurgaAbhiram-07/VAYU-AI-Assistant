@@ -7,6 +7,11 @@
 ![Gemini](https://img.shields.io/badge/AI-Google%20Gemini-8E75B2?logo=google&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Backend-Supabase-3ECF8E?logo=supabase&logoColor=white)
 ![OpenTelemetry](https://img.shields.io/badge/Observability-Amund%20OTLP-F5A623)
+[![Vercel](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel&logoColor=white)](https://vayu-ai-assistant.vercel.app)
+
+### Live Web App
+- **Production URL:** https://vayu-ai-assistant.vercel.app
+- **Direct Deployment URL:** https://vayu-ai-assistant-m3zctieej-abhiram-3341.vercel.app
 
 ---
 
