@@ -74,13 +74,27 @@ class AuthService {
       : const Stream<AuthState>.empty();
 
   Future<void> init() async {
-    if (_initialized || !dotenv.isInitialized) return;
+    if (_initialized) return;
 
-    final url = (dotenv.env['SUPABASE_URL'] ?? '').trim();
-    final key = (dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ??
-            dotenv.env['SUPABASE_ANON_KEY'] ??
-            '')
-        .trim();
+    final dotenvUrl = dotenv.isInitialized
+        ? (dotenv.env['SUPABASE_URL'] ?? '').trim()
+        : '';
+    const defineUrl = String.fromEnvironment('SUPABASE_URL');
+    final url = dotenvUrl.isNotEmpty ? dotenvUrl : defineUrl.trim();
+
+    final dotenvKey = dotenv.isInitialized
+        ? (dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ??
+                dotenv.env['SUPABASE_ANON_KEY'] ??
+                '')
+            .trim()
+        : '';
+    const definePubKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+    const defineAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+    final key = dotenvKey.isNotEmpty
+        ? dotenvKey
+        : (definePubKey.trim().isNotEmpty
+            ? definePubKey.trim()
+            : defineAnonKey.trim());
 
     final validUrl = url.startsWith('https://') &&
         !url.contains('your-project') &&
@@ -164,7 +178,7 @@ class AuthService {
       final res = await Supabase.instance.client.auth.signUp(
         email: email.trim().toLowerCase(),
         password: password,
-        emailRedirectTo: kIsWeb ? null : authRedirectUrl,
+        emailRedirectTo: kIsWeb ? Uri.base.origin : authRedirectUrl,
         data: fullName.trim().isNotEmpty
             ? <String, dynamic>{'full_name': fullName.trim()}
             : null,
@@ -207,7 +221,7 @@ class AuthService {
       await Supabase.instance.client.auth.resend(
         type: OtpType.signup,
         email: email.trim().toLowerCase(),
-        emailRedirectTo: kIsWeb ? null : authRedirectUrl,
+        emailRedirectTo: kIsWeb ? Uri.base.origin : authRedirectUrl,
       );
       return const AuthOutcome(
         success: true,
@@ -235,7 +249,7 @@ class AuthService {
     try {
       await Supabase.instance.client.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
-        redirectTo: kIsWeb ? null : authRedirectUrl,
+        redirectTo: kIsWeb ? Uri.base.origin : authRedirectUrl,
       );
       return const AuthOutcome(
         success: true,

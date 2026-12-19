@@ -177,6 +177,27 @@ The release APK is generated at:
 
 ---
 
+## Deploy on Vercel (Flutter Web + Serverless Proxy)
+
+V.A.Y.U. includes pre-configured Vercel support (`vercel.json`, `scripts/vercel-build.sh`, and `api/chat.js`) so you can deploy the full Flutter Web app straight from GitHub without exposing `GEMINI_API_KEY` or `AMUND_API_KEY` in the browser bundle:
+
+1. **Import Repository in Vercel**:
+   Go to [Vercel](https://vercel.com/new) and import `DurgaAbhiram-07/VAYU-AI-Assistant` (leave **Root Directory** as `.`).
+2. **Add Environment Variables** in **Vercel → Project Settings → Environment Variables**:
+   - `GEMINI_API_KEY` *(Required — used server-side by `/api/chat`)*
+   - `SUPABASE_URL` *(Optional — enables Auth, Cloud Sync & Image Studio)*
+   - `SUPABASE_ANON_KEY` *(Optional — Supabase publishable/anon key)*
+   - `AMUND_API_KEY` *(Optional — server-side Amund OTLP tracing from `/api/chat`)*
+3. **Update Supabase Redirect URLs** (if using Auth on Web):
+   In **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**, add:
+   ```text
+   https://your-project.vercel.app
+   https://*.vercel.app/**
+   ```
+4. **Deploy**: Vercel automatically runs `bash scripts/vercel-build.sh` and publishes `vayu_flutter/build/web` with `/api/chat` handling Gemini & Amund requests securely.
+
+---
+
 ## Testing & Verification
 
 Run static analysis and the automated test suite from `vayu_flutter/`:

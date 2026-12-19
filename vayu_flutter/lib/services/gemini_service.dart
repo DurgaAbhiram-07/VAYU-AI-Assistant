@@ -75,6 +75,7 @@ class GeminiService {
   late final String _supabaseUrl;
   late final String _supabaseAnonKey;
   late final bool _preferChatProxy;
+  late final bool _preferVercelProxy;
   AiProfile _profile = AiProfile.turbo;
   String? _lastWorkingModel;
 
@@ -86,21 +87,44 @@ class GeminiService {
         _ownsHttpClient = httpClient == null,
         _amund = amund ?? AmundTraceService(),
         _ownsAmund = amund == null {
-    final envKey = dotenv.isInitialized
+    final dotenvKey = dotenv.isInitialized
         ? (dotenv.env['GEMINI_API_KEY']?.trim() ?? '')
         : '';
+    const defineKey = String.fromEnvironment('GEMINI_API_KEY');
+    final envKey = dotenvKey.isNotEmpty ? dotenvKey : defineKey.trim();
     _apiKey = envKey == 'YOUR_GEMINI_API_KEY_HERE' ? '' : envKey;
-    _supabaseUrl = dotenv.isInitialized
+
+    final dotenvUrl = dotenv.isInitialized
         ? (dotenv.env['SUPABASE_URL']?.trim() ?? '')
         : '';
-    _supabaseAnonKey = dotenv.isInitialized
+    const defineUrl = String.fromEnvironment('SUPABASE_URL');
+    _supabaseUrl = dotenvUrl.isNotEmpty ? dotenvUrl : defineUrl.trim();
+
+    final dotenvAnon = dotenv.isInitialized
         ? ((dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ??
                     dotenv.env['SUPABASE_ANON_KEY'] ??
                     '')
                 .trim())
         : '';
-    _preferChatProxy = dotenv.isInitialized &&
-        (dotenv.env['USE_CHAT_PROXY']?.trim().toLowerCase() == 'true');
+    const definePubKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+    const defineAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+    _supabaseAnonKey = dotenvAnon.isNotEmpty
+        ? dotenvAnon
+        : (definePubKey.trim().isNotEmpty
+            ? definePubKey.trim()
+            : defineAnonKey.trim());
+
+    final dotenvProxy = dotenv.isInitialized
+        ? (dotenv.env['USE_CHAT_PROXY']?.trim().toLowerCase() ?? '')
+        : '';
+    const defineProxy = String.fromEnvironment('USE_CHAT_PROXY');
+    _preferChatProxy = (dotenvProxy.isNotEmpty
+            ? dotenvProxy
+            : defineProxy.trim().toLowerCase()) ==
+        'true';
+
+    const defineVercelProxy = String.fromEnvironment('USE_VERCEL_PROXY');
+    _preferVercelProxy = defineVercelProxy.trim().toLowerCase() == 'true';
   }
 
   AiProfile get profile => _profile;
@@ -116,10 +140,19 @@ class GeminiService {
     }
   }
 
-  bool get _shouldUseChatProxy =>
-      _canUseChatProxy && (_preferChatProxy || _apiKey.isEmpty);
+  bool get _canUseVercelProxy =>
+      kIsWeb &&
+      (Uri.base.scheme == 'http' || Uri.base.scheme == 'https');
 
-  bool get isConfigured => _apiKey.isNotEmpty || _canUseChatProxy;
+  bool get _shouldUseChatProxy =>
+      _canUseChatProxy && (_preferChatProxy || (_apiKey.isEmpty && !_preferVercelProxy));
+
+  bool get _shouldUseVercelProxy =>
+      _canUseVercelProxy &&
+      (_preferVercelProxy || (_apiKey.isEmpty && !_shouldUseChatProxy));
+
+  bool get isConfigured =>
+      _apiKey.isNotEmpty || _canUseChatProxy || _canUseVercelProxy;
 
   Future<bool> sendUserFeedback({
     required String traceId,
@@ -808,6 +841,32 @@ class GeminiService {
         return _ModelResponse(model: model, data: data);
       }
       final msg = decoded['message']?.toString() ?? 'HTTP ${response.statusCode}';
+      throw _ApiHttpException(response.statusCode, msg);
+    }
+
+    if (_shouldUseVercelProxy) {
+      final vercelUri = Uri.base.resolve('/api/chat');
+      final response = await _http
+          .post(
+            vercelUri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'model': model,
+              'stream': false,
+              if (threadId != null) 'thread_id': threadId,
+              ...payload,
+            }),
+          )
+          .timeout(timeout);
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final data = decoded['data'] as Map<String, dynamic>? ?? decoded;
+        return _ModelResponse(model: model, data: data);
+      }
+      final errObj = decoded['error'] as Map<String, dynamic>?;
+      final msg = errObj?['message']?.toString() ??
+          decoded['message']?.toString() ??
+          'HTTP ${response.statusCode}';
       throw _ApiHttpException(response.statusCode, msg);
     }
 

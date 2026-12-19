@@ -53,6 +53,15 @@ class ImageExportService {
       }
     }
 
+    if (kIsWeb) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(bytes, mimeType: 'image/png', name: fileName)],
+        ),
+      );
+      return 'Downloaded / shared $fileName';
+    }
+
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}${Platform.pathSeparator}$fileName');
     await file.writeAsBytes(bytes);
@@ -64,6 +73,22 @@ class ImageExportService {
     String? caption,
   }) async {
     final bytes = await downloadImageBytes(signedUrl);
+    if (kIsWeb) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              bytes,
+              mimeType: 'image/png',
+              name: 'vayu_share_${DateTime.now().millisecondsSinceEpoch}.png',
+            ),
+          ],
+          text: caption,
+        ),
+      );
+      return;
+    }
+
     final tempDir = await getTemporaryDirectory();
     final file = File(
       '${tempDir.path}${Platform.pathSeparator}vayu_share_${DateTime.now().millisecondsSinceEpoch}.png',

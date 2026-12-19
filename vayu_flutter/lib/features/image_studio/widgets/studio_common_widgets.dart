@@ -39,7 +39,9 @@ class StudioImageNetworkView extends StatelessWidget {
           child: Icon(Icons.broken_image_outlined, size: 28),
         ),
       );
-    } else if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    } else if (!kIsWeb &&
+        !url.startsWith('http://') &&
+        !url.startsWith('https://')) {
       child = Image.file(
         File(url),
         fit: fit,

@@ -66,17 +66,22 @@ class AmundTraceService {
 
   static String _resolveApiKey(String? override) {
     if (override != null) return override.trim();
-    if (!dotenv.isInitialized) return '';
-    final envKey = dotenv.env['AMUND_API_KEY']?.trim() ?? '';
+    final dotenvKey = dotenv.isInitialized
+        ? (dotenv.env['AMUND_API_KEY']?.trim() ?? '')
+        : '';
+    const defineKey = String.fromEnvironment('AMUND_API_KEY');
+    final envKey = dotenvKey.isNotEmpty ? dotenvKey : defineKey.trim();
     return envKey == 'YOUR_AMUND_API_KEY_HERE' ? '' : envKey;
   }
 
   static Uri _resolveEndpoint(String? override) {
+    final dotenvEndpoint = dotenv.isInitialized
+        ? (dotenv.env['AMUND_ENDPOINT']?.trim() ?? '')
+        : '';
+    const defineEndpoint = String.fromEnvironment('AMUND_ENDPOINT');
     final raw = override?.trim().isNotEmpty == true
         ? override!.trim()
-        : (dotenv.isInitialized
-            ? (dotenv.env['AMUND_ENDPOINT']?.trim() ?? '')
-            : '');
+        : (dotenvEndpoint.isNotEmpty ? dotenvEndpoint : defineEndpoint.trim());
     if (raw.isEmpty) return Uri.parse(defaultEndpoint);
     if (raw.endsWith('/api/v1/otlp/v1/traces')) return Uri.parse(raw);
     if (raw.endsWith('/')) {
