@@ -1,0 +1,16 @@
+project_id = "xwzjfmgdtpataauutojd"
+
+[functions.get-image-models]
+verify_jwt = true
+
+[functions.generate-image]
+verify_jwt = true
+
+[functions.edit-image]
+verify_jwt = true
+
+[functions.enhance-image]
+verify_jwt = true
+
+[functions.get-generation-status]
+verify_jwt = true

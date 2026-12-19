@@ -1,0 +1,362 @@
+<!DOCTYPE html> html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V.A.Y.U. — Virtual Assistant for Your Universe</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <!-- Simulated Flashlight Overlay -->
+  <div id="torchGlow" class="torch-glow hidden" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Minimal Header -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <button id="miniReactorBtn" class="mini-reactor-btn hidden" title="Tap to speak or stop"
+          aria-label="Voice Wave">
+          <canvas id="miniReactorCanvas" width="112" height="52"></canvas>
+        </button>
+        <div class="brand-text">
+          <h1 class="brand-title">V.A.Y.U.</h1>
+          <div class="status-row">
+            <span id="statusDot" class="status-dot"></span>
+            <span id="statusLabel" class="status-label">READY</span>
+            <span id="modeBadge" class="mode-badge">SIMULATOR</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="torchPill" class="pill-badge hidden" title="Flashlight active — click to turn off">
+          <span class="dot-on"></span>
+          <span>TORCH ON</span>
+        </button>
+
+        <button id="timerPill" class="pill-badge hidden" title="Active countdown timer">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="13" r="8"></circle>
+            <path d="M12 9v4l2 2"></path>
+            <path d="M9 2h6"></path>
+          </svg>
+          <span id="timerPillText">05:00</span>
+        </button>
+
+        <button id="clearChatBtn" class="icon-btn hidden" title="New Conversation" aria-label="New Conversation">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"></path>
+            <path d="M8 6V4h8v2"></path>
+            <path d="M19 6l-1 14H6L5 6"></path>
+          </svg>
+        </button>
+
+        <button id="diagnosticsBtn" class="icon-btn" title="Project Diagnostics & Mistakes Found"
+          aria-label="Diagnostics">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </button>
+
+        <button id="timerBtn" class="icon-btn" title="Countdown Timer" aria-label="Countdown Timer">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="13" r="8"></circle>
+            <path d="M12 9v4l2.5 1.5"></path>
+            <path d="M9 2h6"></path>
+          </svg>
+        </button>
+
+        <button id="muteBtn" class="icon-btn accent-icon" title="Mute / Unmute Voice" aria-label="Mute Voice">
+          <svg id="iconVolumeOn" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="iconVolumeOff" class="hidden" width="19" height="19" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button id="themeBtn" class="icon-btn" title="Switch Theme" aria-label="Switch Theme">
+          <svg id="iconSun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41">
+            </path>
+          </svg>
+          <svg id="iconMoon" class="hidden" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <button id="settingsBtn" class="icon-btn" title="Gemini API Key & Settings" aria-label="Settings">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z">
+            </path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <main class="main-stage">
+      <!-- Hero View -->
+      <section id="heroView" class="hero-view">
+        <button id="heroReactorBtn" class="hero-reactor-btn" title="Tap the wave to speak"
+          aria-label="Tap the wave to speak">
+          <canvas id="heroReactorCanvas" width="880" height="390"></canvas>
+        </button>
+
+        <h2 class="hero-heading">Tap the wave to speak</h2>
+        <p class="hero-sub">Virtual Assistant for Your Universe</p>
+
+        <div class="quick-prompts">
+          <button class="quick-chip" data-prompt="Flashlight on cheyi">Flashlight on cheyi</button>
+          <button class="quick-chip" data-prompt="YouTube open cheyi">YouTube open cheyi</button>
+          <button class="quick-chip" data-prompt="5 min timer pettu">5 min timer pettu</button>
+          <button class="quick-chip" data-prompt="Morning 6:30 alarm pettu">Morning 6:30 alarm pettu</button>
+        </div>
+
+        <div class="state-preview-bar" title="Preview Procedural Voice Wave animations">
+          <span class="preview-label">WAVE STATE:</span>
+          <button class="state-btn active" data-state="ready">Ready</button>
+          <button class="state-btn" data-state="listening">Listening</button>
+          <button class="state-btn" data-state="thinking">Thinking</button>
+          <button class="state-btn" data-state="speaking">Speaking</button>
+        </div>
+      </section>
+
+      <!-- Chat Stream -->
+      <section id="chatStream" class="chat-stream hidden" aria-live="polite"></section>
+    </main>
+
+    <!-- Floating Thumb-Zone Pill Input Dock -->
+    <footer class="dock-wrap">
+      <div class="input-dock">
+        <button id="opticalBtn" class="dock-icon-btn" title="Optical Scan (Image Analysis)" aria-label="Optical Scan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+            <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+            <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+
+        <input id="chatInput" class="chat-input" type="text"
+          placeholder="Ask V.A.Y.U. anything (English / Telugu / Tenglish)..." autocomplete="off" />
+
+        <button id="micBtn" class="dock-icon-btn" title="Voice Input" aria-label="Voice Input">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+            <path d="M5 10a7 7 0 0 0 14 0"></path>
+            <line x1="12" y1="17" x2="12" y2="22"></line>
+          </svg>
+        </button>
+
+        <button id="sendBtn" class="send-btn" title="Send" aria-label="Send">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+            stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="19" x2="12" y2="5"></line>
+            <polyline points="5 12 12 5 19 12"></polyline>
+          </svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <!-- Timer Modal -->
+  <div id="timerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2">
+            <circle cx="12" cy="13" r="8"></circle>
+            <path d="M12 9v4l2.5 1.5"></path>
+            <path d="M9 2h6"></path>
+          </svg>
+          <span class="mono-title">COUNTDOWN TIMER</span>
+        </div>
+        <span id="modalTimerDisplay" class="mono-timer hidden">00:00</span>
+      </div>
+
+      <div class="preset-row">
+        <button class="outline-btn timer-preset" data-mins="1">1m</button>
+        <button class="outline-btn timer-preset" data-mins="5">5m</button>
+        <button class="outline-btn timer-preset" data-mins="10">10m</button>
+      </div>
+
+      <div class="custom-timer-row">
+        <input id="customTimerInput" type="number" min="1" max="180" placeholder="Custom minutes" class="modal-input" />
+        <button id="startCustomTimerBtn" class="primary-btn">Start</button>
+      </div>
+
+      <div class="modal-footer-actions">
+        <button id="stopTimerBtn" class="text-danger-btn hidden">Stop Timer</button>
+        <button class="ghost-btn close-modal" data-close="timerModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Optical Scan Modal -->
+  <div id="opticalModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2">
+            </path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span class="mono-title">OPTICAL SCAN</span>
+        </div>
+        <button class="ghost-btn close-modal" data-close="opticalModal">Close</button>
+      </div>
+
+      <div id="scanPreviewBox" class="scan-preview-box hidden">
+        <img id="scanPreviewImg" alt="Selected scan image" />
+      </div>
+
+      <div class="preset-row">
+        <label class="outline-btn file-btn">
+          <input id="imageFileInput" type="file" accept="image/*" hidden />
+          <span>Upload / Gallery</span>
+        </label>
+        <label class="outline-btn file-btn">
+          <input id="cameraFileInput" type="file" accept="image/*" capture="environment" hidden />
+          <span>Camera</span>
+        </label>
+      </div>
+
+      <input id="opticalPromptInput" type="text" class="modal-input"
+        placeholder="Ask V.A.Y.U. about this image (optional)..." />
+
+      <button id="analyzeScanBtn" class="primary-btn full-width" disabled>Analyze with V.A.Y.U.</button>
+    </div>
+  </div>
+
+  <!-- Settings / Gemini API Key Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <span class="mono-title">V.A.Y.U. ENGINE SETTINGS</span>
+        </div>
+        <button class="ghost-btn close-modal" data-close="settingsModal">Close</button>
+      </div>
+
+      <p class="modal-help">
+        Connect your Gemini API key (e.g. <code>AQ...</code> or <code>AIza...</code>) for live <strong>Gemini 3
+          Flash</strong> responses &amp; vision, or leave blank to use built-in Local Simulator mode.
+      </p>
+
+      <label class="field-label" for="apiKeyInput">Gemini API Key</label>
+      <input id="apiKeyInput" type="password" class="modal-input" placeholder="Paste your Gemini API key..." />
+      <div id="keyWarning" class="warning-box hidden"></div>
+
+      <label class="field-label" for="modelSelect">Gemini Model</label>
+      <select id="modelSelect" class="modal-input">
+        <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Fastest &amp; Reliable)</option>
+        <option value="gemini-3.1-flash-lite-preview">gemini-3.1-flash-lite-preview</option>
+        <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+        <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+      </select>
+
+      <div class="modal-footer-actions">
+        <button id="clearKeyBtn" class="ghost-btn">Use Simulator</button>
+        <button id="saveSettingsBtn" class="primary-btn">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Project Diagnostics Modal -->
+  <div id="diagnosticsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <span class="mono-title">PROJECT AUDIT &amp; APK CHECKLIST</span>
+        </div>
+        <button class="ghost-btn close-modal" data-close="diagnosticsModal">Close</button>
+      </div>
+
+      <p class="modal-help">
+        Audit of <code>D:\V.A.Y.U</code> — mistakes detected and fixed for the working V.A.Y.U. APK:
+      </p>
+
+      <ul class="audit-list">
+        <li class="audit-item warn">
+          <span class="audit-tag">FIXED</span>
+          <div>
+            <strong>Wrong Flutter root &amp; missing Gradle scaffolding</strong>
+            <p>Added full Gradle/Kotlin/Manifest scaffolding to <code>D:\V.A.Y.U\vayu_flutter\android\</code> (with
+              <code>com.vayu.assistant</code>), disabled flaky Windows Kotlin daemon incremental cache, and built the
+              real V.A.Y.U. APK.</p>
+          </div>
+        </li>
+        <li class="audit-item warn">
+          <span class="audit-tag">FIXED</span>
+          <div>
+            <strong>Deprecated <code>gemini-2.5-flash</code> &amp; SDK tool signature bug</strong>
+            <p>Upgraded to <code>gemini-3-flash-preview</code> (with automatic fallback to <code>gemini-3.5-flash</code>
+              / <code>gemini-3.8-flash</code>) and preserved Gemini 3 <code>thoughtSignature</code> across tool calls.
+            </p>
+          </div>
+        </li>
+        <li class="audit-item warn">
+          <span class="audit-tag">FIXED</span>
+          <div>
+            <strong>Mobile resolution header &amp; viewport layout</strong>
+            <p>Made top bar actions responsive with overflow menu on compact phones so no buttons clip off-screen.</p>
+          </div>
+        </li>
+        <li class="audit-item warn">
+          <span class="audit-tag">FIXED</span>
+          <div>
+            <strong>Runtime permission requests &amp; STT locale safety</strong>
+            <p>Wired <code>permission_handler</code> for Microphone &amp; Camera permissions, guarded duplicate final
+              STT sends, and checked device locales before listening.</p>
+          </div>
+        </li>
+        <li class="audit-item warn">
+          <span class="audit-tag">FIXED</span>
+          <div>
+            <strong>Android intents, button contrast &amp; web guards</strong>
+            <p>Added <code>try/catch</code> and Android 11+ <code>&lt;queries&gt;</code> for
+              Camera/Settings/Dialer/Alarms, guarded <code>Platform.isAndroid</code> with <code>!kIsWeb</code>, and
+              fixed dark-mode button text contrast.</p>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
