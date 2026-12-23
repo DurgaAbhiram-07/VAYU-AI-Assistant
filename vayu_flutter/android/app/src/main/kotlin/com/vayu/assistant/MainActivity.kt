@@ -56,6 +56,29 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.vayu.assistant/reminders")
+            .setMethodCallHandler { call, result ->
+                val owner = call.argument<String>("owner") ?: ""
+                val id = call.argument<String>("id") ?: ""
+                try {
+                    when (call.method) {
+                        "schedule" -> result.success(ReminderNotifications.schedule(
+                            this, owner, id, call.argument<Number>("at")?.toLong() ?: 0L
+                        ))
+                        "cancel" -> {
+                            ReminderNotifications.cancel(this, owner, id)
+                            result.success(true)
+                        }
+                        "cancelOwner" -> {
+                            ReminderNotifications.cancelOwner(this, owner)
+                            result.success(true)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("REMINDER_ERROR", e.message, null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
