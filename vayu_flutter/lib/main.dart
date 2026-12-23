@@ -1,12 +1,15 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/auth_service.dart';
+import 'services/reminder_automation_service.dart';
 import 'theme/vayu_theme.dart';
 
 Future<void> main() async {
@@ -38,6 +41,7 @@ class _VayuAppState extends State<VayuApp> {
   bool _isDark = false; // Premium Light Mode by default
   late _AppStage _stage;
   StreamSubscription<AuthState>? _authSub;
+  late String _reminderOwner;
 
   @override
   void initState() {
@@ -45,8 +49,16 @@ class _VayuAppState extends State<VayuApp> {
     final alreadySignedIn =
         widget.skipWelcome || AuthService.instance.isSignedIn;
     _stage = alreadySignedIn ? _AppStage.home : _AppStage.welcome;
+    _reminderOwner = AuthService.instance.storageUserKey;
 
     _authSub = AuthService.instance.onAuthStateChange.listen((data) {
+      final currentOwner = AuthService.instance.storageUserKey;
+      if (_reminderOwner != currentOwner) {
+        unawaited(
+          ReminderAutomationService.instance.cancelOwner(_reminderOwner),
+        );
+        _reminderOwner = currentOwner;
+      }
       if (!mounted) return;
       if (data.session != null && _stage != _AppStage.home) {
         setState(() => _stage = _AppStage.home);
@@ -66,6 +78,7 @@ class _VayuAppState extends State<VayuApp> {
   void _toggleTheme() => setState(() => _isDark = !_isDark);
 
   Future<void> _handleLogout() async {
+    unawaited(ReminderAutomationService.instance.cancelOwner(_reminderOwner));
     await AuthService.instance.signOut();
     if (!mounted) return;
     setState(() => _stage = _AppStage.welcome);
@@ -75,24 +88,24 @@ class _VayuAppState extends State<VayuApp> {
   Widget build(BuildContext context) {
     final Widget screen = switch (_stage) {
       _AppStage.welcome => WelcomeScreen(
-          key: const ValueKey('welcome'),
-          isDark: _isDark,
-          onToggleTheme: _toggleTheme,
-          onGetStarted: () => setState(() => _stage = _AppStage.auth),
-        ),
+        key: const ValueKey('welcome'),
+        isDark: _isDark,
+        onToggleTheme: _toggleTheme,
+        onGetStarted: () => setState(() => _stage = _AppStage.auth),
+      ),
       _AppStage.auth => AuthScreen(
-          key: const ValueKey('auth'),
-          isDark: _isDark,
-          onToggleTheme: _toggleTheme,
-          onBack: () => setState(() => _stage = _AppStage.welcome),
-          onAuthenticated: () => setState(() => _stage = _AppStage.home),
-        ),
+        key: const ValueKey('auth'),
+        isDark: _isDark,
+        onToggleTheme: _toggleTheme,
+        onBack: () => setState(() => _stage = _AppStage.welcome),
+        onAuthenticated: () => setState(() => _stage = _AppStage.home),
+      ),
       _AppStage.home => HomeScreen(
-          key: ValueKey('home-${AuthService.instance.storageUserKey}'),
-          isDark: _isDark,
-          onToggleTheme: _toggleTheme,
-          onLogout: _handleLogout,
-        ),
+        key: ValueKey('home-${AuthService.instance.storageUserKey}'),
+        isDark: _isDark,
+        onToggleTheme: _toggleTheme,
+        onLogout: _handleLogout,
+      ),
     };
 
     return MaterialApp(
