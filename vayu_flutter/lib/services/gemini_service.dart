@@ -211,6 +211,7 @@ class GeminiService {
       'When the user asks to send a WhatsApp or SMS message to a contact, call send_message_to_contact with app_name, contact_name, and message (never invent silent delivery if WhatsApp only pre-fills). '
       'When the user shares a preference or asks you to remember something long-term, call remember_fact. '
       'When the user asks to save a note, task, to-do, or reminder, call add_note_or_reminder (or list_notes to read them). '
+      'Report the actual reminder scheduling status from the tool; never promise a phone alert or cloud execution when unavailable. '
       'When the user asks to schedule a calendar event/meeting, call create_calendar_event. '
       'When the user asks to open Wi-Fi, Bluetooth, Display, Sound, Location, or Battery settings, call open_system_setting. '
       'Keep replies direct, honest, and concise.';
@@ -1207,18 +1208,15 @@ class GeminiService {
                 final remindAt = remindMins != null && remindMins > 0
                     ? DateTime.now().add(Duration(minutes: remindMins))
                     : null;
-                await ProductivityService.instance.addNote(
+                final note = await ProductivityService.instance.addNote(
                   title: title,
                   content: noteBody,
                   remindAt: remindAt,
                 );
-                if (remindMins != null && remindMins > 0 && remindMins <= 180) {
-                  deviceActions.startTimer(remindMins);
-                }
                 result = ActionResult(
                   success: true,
                   summary: remindMins != null && remindMins > 0
-                      ? 'Saved reminder "$title" (${remindMins}m).'
+                      ? 'Saved reminder "$title" (${remindMins}m). ${note.scheduleResult.summary}'
                       : 'Saved note "$title".',
                   chipLabel: 'Note: $title',
                 );

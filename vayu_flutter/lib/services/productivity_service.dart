@@ -1,7 +1,10 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'auth_service.dart';
+import 'reminder_automation_service.dart';
 
 class NoteItem {
   final String id;
@@ -10,6 +13,7 @@ class NoteItem {
   final bool isCompleted;
   final DateTime? remindAt;
   final DateTime createdAt;
+  final ReminderScheduleResult scheduleResult;
 
   const NoteItem({
     required this.id,
@@ -18,25 +22,30 @@ class NoteItem {
     this.isCompleted = false,
     this.remindAt,
     required this.createdAt,
+    this.scheduleResult = const ReminderScheduleResult(),
   });
 
-  NoteItem copyWith({bool? isCompleted}) => NoteItem(
-        id: id,
-        title: title,
-        content: content,
-        isCompleted: isCompleted ?? this.isCompleted,
-        remindAt: remindAt,
-        createdAt: createdAt,
-      );
+  NoteItem copyWith({
+    bool? isCompleted,
+    ReminderScheduleResult? scheduleResult,
+  }) => NoteItem(
+    id: id,
+    title: title,
+    content: content,
+    isCompleted: isCompleted ?? this.isCompleted,
+    remindAt: remindAt,
+    createdAt: createdAt,
+    scheduleResult: scheduleResult ?? this.scheduleResult,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'content': content,
-        'isCompleted': isCompleted,
-        'remindAt': remindAt?.toIso8601String(),
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'title': title,
+    'content': content,
+    'isCompleted': isCompleted,
+    'remindAt': remindAt?.toIso8601String(),
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory NoteItem.fromJson(Map<String, dynamic> map) {
     return NoteItem(
@@ -47,7 +56,8 @@ class NoteItem {
       remindAt: (map['remindAt'] ?? map['remind_at']) != null
           ? DateTime.tryParse((map['remindAt'] ?? map['remind_at']).toString())
           : null,
-      createdAt: DateTime.tryParse(
+      createdAt:
+          DateTime.tryParse(
             (map['createdAt'] ?? map['created_at'] ?? '').toString(),
           ) ??
           DateTime.now(),
@@ -66,8 +76,10 @@ class ProductivityService {
 
   String _keyForUser(String? userKey) {
     final normalized = (userKey ?? 'guest').trim().toLowerCase();
-    final safe = (normalized.isEmpty ? 'guest' : normalized)
-        .replaceAll(RegExp(r'[^a-z0-9@._-]'), '_');
+    final safe = (normalized.isEmpty ? 'guest' : normalized).replaceAll(
+      RegExp(r'[^a-z0-9@._-]'),
+      '_',
+    );
     return '${_storagePrefix}_$safe';
   }
 
@@ -89,7 +101,8 @@ class ProductivityService {
       }
     } catch (_) {}
 
-    if (AuthService.instance.isSignedIn) {
+    if (AuthService.instance.isSignedIn &&
+        AuthService.instance.storageUserKey == effectiveKey) {
       try {
         final userId = AuthService.instance.currentUser?.id;
         if (userId != null) {
@@ -141,8 +154,10 @@ class ProductivityService {
       createdAt: DateTime.now(),
     );
     await _saveLocal(effectiveKey, [item, ...existing]);
+    var cloudScheduled = false;
 
-    if (AuthService.instance.isSignedIn) {
+    if (AuthService.instance.isSignedIn &&
+        AuthService.instance.storageUserKey == effectiveKey) {
       try {
         final userId = AuthService.instance.currentUser?.id;
         if (userId != null) {
@@ -154,11 +169,72 @@ class ProductivityService {
             'is_completed': item.isCompleted,
             'remind_at': item.remindAt?.toUtc().toIso8601String(),
             'created_at': item.createdAt.toUtc().toIso8601String(),
-          });
+          }, onConflict: 'user_id,id');
+          if (remindAt != null && remindAt.isAfter(DateTime.now())) {
+            cloudScheduled = await ReminderAutomationService.instance
+                .registerCloud(item.id, userId);
+          }
         }
       } catch (_) {}
     }
-    return item;
+    if (remindAt == null) return item;
+    final deviceScheduled = await ReminderAutomationService.instance
+        .scheduleDevice(
+          owner: effectiveKey,
+          id: item.id,
+          at: remindAt,
+          requestPermission: true,
+        );
+    return item.copyWith(
+      scheduleResult: ReminderScheduleResult(
+        cloudScheduled: cloudScheduled,
+        deviceScheduled: deviceScheduled,
+      ),
+    );
+  }
+
+  Future<ReminderScheduleResult> enableReminder(
+    NoteItem note, {
+    String? userKey,
+  }) async {
+    final effectiveKey = userKey ?? AuthService.instance.storageUserKey;
+    final at = note.remindAt;
+    if (note.isCompleted ||
+        at == null ||
+        !at.isAfter(DateTime.now()) ||
+        AuthService.instance.storageUserKey != effectiveKey) {
+      return const ReminderScheduleResult();
+    }
+    var cloudScheduled = false;
+    final userId = AuthService.instance.currentUser?.id;
+    if (AuthService.instance.isSignedIn && userId != null) {
+      try {
+        await Supabase.instance.client.from('user_notes').upsert({
+          'id': note.id,
+          'user_id': userId,
+          'title': note.title,
+          'content': note.content,
+          'is_completed': note.isCompleted,
+          'remind_at': at.toUtc().toIso8601String(),
+          'created_at': note.createdAt.toUtc().toIso8601String(),
+        }, onConflict: 'user_id,id');
+        cloudScheduled = await ReminderAutomationService.instance.registerCloud(
+          note.id,
+          userId,
+        );
+      } catch (_) {}
+    }
+    final deviceScheduled = await ReminderAutomationService.instance
+        .scheduleDevice(
+          owner: effectiveKey,
+          id: note.id,
+          at: at,
+          requestPermission: true,
+        );
+    return ReminderScheduleResult(
+      cloudScheduled: cloudScheduled,
+      deviceScheduled: deviceScheduled,
+    );
   }
 
   Future<void> toggleNote(String id, {String? userKey}) async {
@@ -173,8 +249,23 @@ class ProductivityService {
       return n;
     }).toList();
     await _saveLocal(effectiveKey, nextList);
+    if (updatedItem != null) {
+      final updated = updatedItem!;
+      if (updated.isCompleted) {
+        await ReminderAutomationService.instance.cancelDevice(effectiveKey, id);
+      } else if (updated.remindAt != null &&
+          updated.remindAt!.isAfter(DateTime.now())) {
+        await ReminderAutomationService.instance.scheduleDevice(
+          owner: effectiveKey,
+          id: id,
+          at: updated.remindAt!,
+        );
+      }
+    }
 
-    if (updatedItem != null && AuthService.instance.isSignedIn) {
+    if (updatedItem != null &&
+        AuthService.instance.isSignedIn &&
+        AuthService.instance.storageUserKey == effectiveKey) {
       try {
         final userId = AuthService.instance.currentUser?.id;
         if (userId != null) {
@@ -191,12 +282,11 @@ class ProductivityService {
   Future<void> deleteNote(String id, {String? userKey}) async {
     final effectiveKey = userKey ?? AuthService.instance.storageUserKey;
     final existing = await loadNotes(userKey: effectiveKey);
-    await _saveLocal(
-      effectiveKey,
-      existing.where((n) => n.id != id).toList(),
-    );
+    await _saveLocal(effectiveKey, existing.where((n) => n.id != id).toList());
 
-    if (AuthService.instance.isSignedIn) {
+    await ReminderAutomationService.instance.cancelDevice(effectiveKey, id);
+    if (AuthService.instance.isSignedIn &&
+        AuthService.instance.storageUserKey == effectiveKey) {
       try {
         final userId = AuthService.instance.currentUser?.id;
         if (userId != null) {
