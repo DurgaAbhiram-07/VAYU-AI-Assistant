@@ -12,6 +12,7 @@ import '../services/gemini_service.dart';
 import '../services/history_service.dart';
 import '../services/memory_service.dart';
 import '../services/productivity_service.dart';
+import '../services/reminder_automation_service.dart';
 import '../services/quota_service.dart';
 import '../services/voice_service.dart';
 import '../theme/vayu_theme.dart';
@@ -158,6 +159,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     } else if (action == 'chat') {
       setState(() => _tabIndex = 1);
+    } else if (action == 'reminders') {
+      await _openNotesSheet();
     }
   }
 
@@ -366,7 +369,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openNotesSheet() async {
-    var notes = await ProductivityService.instance.loadNotes(userKey: _userStorageKey);
+    var notes = await ProductivityService.instance.loadNotes(
+      userKey: _userStorageKey,
+    );
+    var cloudStatus = await ReminderAutomationService.instance
+        .loadCloudStatus();
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
@@ -381,13 +388,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               children: [
                 Text(
                   'Saved Notes & Reminders (${notes.length})',
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 if (notes.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Text('No saved notes yet. Ask V.A.Y.U to add a note or reminder.'),
+                    child: Text(
+                      'No saved notes yet. Ask V.A.Y.U to add a note or reminder.',
+                    ),
                   )
                 else
                   ConstrainedBox(
@@ -397,6 +409,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       itemCount: notes.length,
                       itemBuilder: (_, i) {
                         final n = notes[i];
+                        final detail = <String>[
+                          if (n.content.isNotEmpty) n.content,
+                          if (n.remindAt != null)
+                            'Due: ${n.remindAt!.toLocal()}',
+                          if (cloudStatus.containsKey(n.id))
+                            cloudStatus[n.id] == null
+                                ? 'Cloud: registered'
+                                : 'Cloud run: ${cloudStatus[n.id]}'
+                          else if (n.remindAt != null)
+                            'Cloud status unavailable',
+                        ];
                         return CheckboxListTile(
                           dense: true,
                           value: n.isCompleted,
@@ -408,29 +431,69 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   : null,
                             ),
                           ),
-                          subtitle: n.content.isNotEmpty ? Text(n.content) : null,
-                          secondary: IconButton(
-                            icon: const Icon(Icons.delete_outline_rounded),
-                            onPressed: () async {
-                              await ProductivityService.instance.deleteNote(
-                                n.id,
-                                userKey: _userStorageKey,
-                              );
-                              notes = await ProductivityService.instance.loadNotes(
-                                userKey: _userStorageKey,
-                              );
-                              setSheetState(() {});
-                            },
+                          subtitle: detail.isNotEmpty
+                              ? Text(detail.join('\n'))
+                              : null,
+                          secondary: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!n.isCompleted &&
+                                  n.remindAt != null &&
+                                  n.remindAt!.isAfter(DateTime.now()))
+                                IconButton(
+                                  tooltip: 'Enable or retry reminder',
+                                  icon: const Icon(
+                                    Icons.notifications_active_outlined,
+                                  ),
+                                  onPressed: () async {
+                                    final result = await ProductivityService
+                                        .instance
+                                        .enableReminder(
+                                          n,
+                                          userKey: _userStorageKey,
+                                        );
+                                    cloudStatus =
+                                        await ReminderAutomationService.instance
+                                            .loadCloudStatus();
+                                    if (ctx.mounted) {
+                                      setSheetState(() {});
+                                      ScaffoldMessenger.maybeOf(
+                                        ctx,
+                                      )?.showSnackBar(
+                                        SnackBar(content: Text(result.summary)),
+                                      );
+                                    }
+                                  },
+                                ),
+                              IconButton(
+                                tooltip: 'Delete note',
+                                icon: const Icon(Icons.delete_outline_rounded),
+                                onPressed: () async {
+                                  await ProductivityService.instance.deleteNote(
+                                    n.id,
+                                    userKey: _userStorageKey,
+                                  );
+                                  notes = await ProductivityService.instance
+                                      .loadNotes(userKey: _userStorageKey);
+                                  cloudStatus = await ReminderAutomationService
+                                      .instance
+                                      .loadCloudStatus();
+                                  if (ctx.mounted) setSheetState(() {});
+                                },
+                              ),
+                            ],
                           ),
                           onChanged: (_) async {
                             await ProductivityService.instance.toggleNote(
                               n.id,
                               userKey: _userStorageKey,
                             );
-                            notes = await ProductivityService.instance.loadNotes(
-                              userKey: _userStorageKey,
-                            );
-                            setSheetState(() {});
+                            notes = await ProductivityService.instance
+                                .loadNotes(userKey: _userStorageKey);
+                            cloudStatus = await ReminderAutomationService
+                                .instance
+                                .loadCloudStatus();
+                            if (ctx.mounted) setSheetState(() {});
                           },
                         );
                       },
